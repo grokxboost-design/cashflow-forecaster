@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CashFlow Forecaster — 60-Day Cash Flow Projection for Small Business</title>
+<meta name="description" content="Paste your invoices and expenses, see your 60-day cash flow forecast with danger zones. No signup, no integrations. Works offline.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0f1117;--card:#1a1d27;--border:#2a2d3a;--text:#e4e4e7;--muted:#9ca3af;--green:#22c55e;--red:#ef4444;--yellow:#eab308;--blue:#3b82f6;--accent:#8b5cf6}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);line-height:1.6;min-height:100vh}
+.container{max-width:1100px;margin:0 auto;padding:24px 16px}
+h1{font-size:1.8rem;font-weight:700;margin-bottom:4px}
+.subtitle{color:var(--muted);margin-bottom:32px;font-size:0.95rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:24px}
+@media(max-width:768px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px}
+.card h2{font-size:1.1rem;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+label{display:block;font-size:0.85rem;color:var(--muted);margin-bottom:4px;margin-top:12px}
+label:first-of-type{margin-top:0}
+input,textarea,select{width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:0.9rem;font-family:inherit}
+textarea{resize:vertical;min-height:120px;font-family:'SF Mono',Monaco,monospace;font-size:0.8rem}
+input:focus,textarea:focus{outline:none;border-color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 24px;border:none;border-radius:8px;font-size:0.95rem;font-weight:600;cursor:pointer;transition:all 0.2s}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{opacity:0.9;transform:translateY(-1px)}
+.btn-secondary{background:var(--border);color:var(--text)}
+.btn-secondary:hover{background:#3a3d4a}
+.actions{display:flex;gap:12px;margin:24px 0;flex-wrap:wrap}
+.summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+@media(max-width:768px){.summary-grid{grid-template-columns:repeat(2,1fr)}}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;text-align:center}
+.stat .value{font-size:1.6rem;font-weight:700}
+.stat .label{font-size:0.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-top:4px}
+.positive{color:var(--green)}.negative{color:var(--red)}.warning{color:var(--yellow)}
+.chart-container{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:24px}
+canvas{width:100%!important;height:300px!important}
+table{width:100%;border-collapse:collapse;font-size:0.85rem}
+th{text-align:left;padding:10px 12px;border-bottom:2px solid var(--border);color:var(--muted);font-weight:600;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.5px}
+td{padding:8px 12px;border-bottom:1px solid var(--border)}
+tr:hover{background:rgba(139,92,246,0.05)}
+.danger-zone{background:rgba(239,68,68,0.1);border-left:3px solid var(--red)}
+.warning-zone{background:rgba(234,179,8,0.1);border-left:3px solid var(--yellow)}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:0.7rem;font-weight:600}
+.badge-danger{background:rgba(239,68,68,0.2);color:var(--red)}
+.badge-warning{background:rgba(234,179,8,0.2);color:var(--yellow)}
+.badge-ok{background:rgba(34,197,94,0.2);color:var(--green)}
+.help{font-size:0.75rem;color:var(--muted);margin-top:4px}
+#results{display:none}
+.empty{text-align:center;padding:60px 20px;color:var(--muted)}
+.logo{font-size:2rem;margin-bottom:8px}
+.tag{display:inline-block;background:var(--accent);color:#fff;font-size:0.7rem;padding:2px 8px;border-radius:4px;margin-left:8px;vertical-align:middle}
+.scenario-tabs{display:flex;gap:8px;margin-bottom:16px}
+.scenario-tab{padding:6px 14px;border-radius:6px;font-size:0.8rem;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--muted);transition:all 0.2s}
+.scenario-tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>💰 CashFlow Forecaster <span class="tag">v1.0</span></h1>
+<p class="subtitle">Paste your invoices &amp; expenses → see your 60-day cash flow forecast with danger zones. No signup. Works offline.</p>
+
+<div class="grid">
+<div class="card">
+<h2>📥 Money Coming In (Receivables)</h2>
+<label>Starting Cash Balance ($)</label>
+<input type="number" id="startBalance" placeholder="10000" value="10000">
+<label>Invoices (one per line: amount, due date, client name)</label>
+<textarea id="receivables" placeholder="5000, 2026-03-05, Acme Corp
+3200, 2026-03-15, Widget Inc
+8000, 2026-03-22, BigCo
+1500, 2026-04-01, Freelance Client
+4000, 2026-04-10, RetailCo"></textarea>
+<p class="help">Format: amount, YYYY-MM-DD, description (description optional)</p>
+<label>Expected Late Payment Rate (%)</label>
+<input type="number" id="lateRate" placeholder="30" value="30" min="0" max="100">
+<p class="help">What % of invoices typically pay late? Average adds 15 days.</p>
+</div>
+
+<div class="card">
+<h2>📤 Money Going Out (Expenses)</h2>
+<label>Recurring Monthly Expenses (one per line: amount, description)</label>
+<textarea id="recurring" placeholder="3500, Rent
+1200, Payroll
+450, Software subscriptions
+200, Insurance
+150, Utilities"></textarea>
+<p class="help">These repeat monthly on the 1st (or specify day: amount, desc, day)</p>
+<label>One-Time Expenses (amount, date, description)</label>
+<textarea id="oneTimeExpenses" placeholder="2000, 2026-03-10, Equipment purchase
+800, 2026-03-25, Annual license renewal"></textarea>
+<label>Minimum Safe Balance ($)</label>
+<input type="number" id="minBalance" placeholder="2000" value="2000">
+<p class="help">Below this = danger zone 🔴</p>
+</div>
+</div>
+
+<div class="actions">
+<button class="btn btn-primary" onclick="forecast()">📊 Generate Forecast</button>
+<button class="btn btn-secondary" onclick="loadExample()">📋 Load Example</button>
+<button class="btn btn-secondary" onclick="exportCSV()">⬇️ Export CSV</button>
+<button class="btn btn-secondary" onclick="clearAll()">🗑️ Clear</button>
+</div>
+
+<div id="results">
+<div class="summary-grid">
+<div class="stat"><div class="value" id="endBalance">-</div><div class="label">Ending Balance</div></div>
+<div class="stat"><div class="value" id="lowestPoint">-</div><div class="label">Lowest Point</div></div>
+<div class="stat"><div class="value" id="dangerDays">-</div><div class="label">Danger Days</div></div>
+<div class="stat"><div class="value" id="totalIn">-</div><div class="label">Total Inflow</div></div>
+</div>
+
+<div class="scenario-tabs">
+<button class="scenario-tab active" onclick="setScenario('base')">📊 Base Case</button>
+<button class="scenario-tab" onclick="setScenario('worst')">🔴 Worst Case (50% late)</button>
+<button class="scenario-tab" onclick="setScenario('best')">🟢 Best Case (all on time)</button>
+</div>
+
+<div class="chart-container">
+<canvas id="chart"></canvas>
+</div>
+
+<div class="card" style="overflow-x:auto">
+<h2>📅 Daily Breakdown</h2>
+<table>
+<thead><tr><th>Date</th><th>Day</th><th>Inflows</th><th>Outflows</th><th>Net</th><th>Balance</th><th>Status</th></tr></thead>
+<tbody id="tableBody"></tbody>
+</table>
+</div>
+</div>
+
+<div id="empty" class="empty">
+<div class="logo">📊</div>
+<p>Enter your invoices and expenses above, then click <strong>Generate Forecast</strong></p>
+<p style="margin-top:8px;font-size:0.85rem">Your data never leaves your browser. Everything runs locally.</p>
+</div>
+</div>
+
+<script>
+let forecastData=[];let currentScenario='base';
+
+function parseDate(s){
+  s=s.trim();
+  const d=new Date(s+'T00:00:00');
+  return isNaN(d)?null:d;
+}
+
+function parseMoney(s){return Math.round(parseFloat(s.replace(/[,$]/g,''))*100)/100||0}
+
+function fmt(n){return(n<0?'-$':'$')+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
+
+function parseReceivables(text,lateRate){
+  const lines=text.trim().split('\n').filter(l=>l.trim());
+  return lines.map(l=>{
+    const parts=l.split(',').map(p=>p.trim());
+    const amount=parseMoney(parts[0]);
+    const date=parseDate(parts[1]);
+    const desc=parts[2]||'Invoice';
+    if(!date||!amount)return null;
+    return{amount,date,desc,type:'in'};
+  }).filter(Boolean);
+}
+
+function parseRecurring(text){
+  const lines=text.trim().split('\n').filter(l=>l.trim());
+  return lines.map(l=>{
+    const parts=l.split(',').map(p=>p.trim());
+    const amount=parseMoney(parts[0]);
+    const desc=parts[1]||'Expense';
+    const day=parseInt(parts[2])||1;
+    if(!amount)return null;
+    return{amount,desc,day,type:'recurring'};
+  }).filter(Boolean);
+}
+
+function parseOneTime(text){
+  const lines=text.trim().split('\n').filter(l=>l.trim());
+  return lines.map(l=>{
+    const parts=l.split(',').map(p=>p.trim());
+    const amount=parseMoney(parts[0]);
+    const date=parseDate(parts[1]);
+    const desc=parts[2]||'Expense';
+    if(!date||!amount)return null;
+    return{amount,date,desc,type:'out'};
+  }).filter(Boolean);
+}
+
+function generateForecast(scenarioLateRate){
+  const startBal=parseMoney(document.getElementById('startBalance').value);
+  const lateRate=scenarioLateRate!==undefined?scenarioLateRate:parseInt(document.getElementById('lateRate').value)||0;
+  const minBal=parseMoney(document.getElementById('minBalance').value);
+  const receivables=parseReceivables(document.getElementById('receivables').value,lateRate);
+  const recurring=parseRecurring(document.getElementById('recurring').value);
+  const oneTime=parseOneTime(document.getElementById('oneTimeExpenses').value);
+
+  const today=new Date();today.setHours(0,0,0,0);
+  const days=[];
+  let bal=startBal;
+
+  // Apply late payment adjustment
+  const adjustedReceivables=receivables.map(r=>{
+    const isLate=Math.random()*100<lateRate;
+    const d=new Date(r.date);
+    if(isLate)d.setDate(d.getDate()+15);
+    return{...r,date:d,late:isLate};
+  });
+
+  for(let i=0;i<60;i++){
+    const d=new Date(today);d.setDate(d.getDate()+i);
+    const dayNum=d.getDate();
+    const dayName=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()];
+    
+    let inflow=0,outflow=0;
+    const inDetails=[],outDetails=[];
+
+    // Check receivables
+    adjustedReceivables.forEach(r=>{
+      if(r.date.toDateString()===d.toDateString()){
+        inflow+=r.amount;
+        inDetails.push(`${r.desc}: ${fmt(r.amount)}${r.late?' (late)':''}`);
+      }
+    });
+
+    // Check recurring (fires on their day each month)
+    recurring.forEach(r=>{
+      if(dayNum===r.day){
+        outflow+=r.amount;
+        outDetails.push(`${r.desc}: ${fmt(r.amount)}`);
+      }
+    });
+
+    // Check one-time
+    oneTime.forEach(r=>{
+      if(r.date.toDateString()===d.toDateString()){
+        outflow+=r.amount;
+        outDetails.push(`${r.desc}: ${fmt(r.amount)}`);
+      }
+    });
+
+    const net=inflow-outflow;
+    bal+=net;
+
+    days.push({
+      date:d,
+      dateStr:d.toISOString().split('T')[0],
+      dayName,
+      inflow,outflow,net,
+      balance:Math.round(bal*100)/100,
+      inDetails,outDetails,
+      danger:bal<minBal,
+      warning:bal<minBal*2&&bal>=minBal
+    });
+  }
+  return days;
+}
+
+function forecast(){
+  // Use seeded random for reproducibility
+  const savedRandom=Math.random;
+  let seed=42;
+  Math.random=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646;};
+  
+  const scenarios={};
+  const lateRate=parseInt(document.getElementById('lateRate').value)||0;
+  
+  seed=42;scenarios.base=generateForecast(lateRate);
+  seed=42;scenarios.worst=generateForecast(Math.min(lateRate+20,80));
+  seed=42;scenarios.best=generateForecast(0);
+  
+  Math.random=savedRandom;
+  
+  forecastData=scenarios;
+  renderScenario(currentScenario);
+  document.getElementById('results').style.display='block';
+  document.getElementById('empty').style.display='none';
+}
+
+function setScenario(s){
+  currentScenario=s;
+  document.querySelectorAll('.scenario-tab').forEach(t=>t.classList.remove('active'));
+  event.target.classList.add('active');
+  renderScenario(s);
+}
+
+function renderScenario(s){
+  const days=forecastData[s];if(!days)return;
+  const minBal=parseMoney(document.getElementById('minBalance').value);
+  
+  // Summary
+  const end=days[days.length-1].balance;
+  const lowest=Math.min(...days.map(d=>d.balance));
+  const dangerDays=days.filter(d=>d.danger).length;
+  const totalIn=days.reduce((a,d)=>a+d.inflow,0);
+  
+  document.getElementById('endBalance').className='value '+(end<minBal?'negative':'positive');
+  document.getElementById('endBalance').textContent=fmt(end);
+  document.getElementById('lowestPoint').className='value '+(lowest<minBal?'negative':lowest<minBal*2?'warning':'positive');
+  document.getElementById('lowestPoint').textContent=fmt(lowest);
+  document.getElementById('dangerDays').className='value '+(dangerDays>0?'negative':'positive');
+  document.getElementById('dangerDays').textContent=dangerDays;
+  document.getElementById('totalIn').textContent=fmt(totalIn);
+  
+  // Chart
+  renderChart(days,minBal);
+  
+  // Table
+  const tbody=document.getElementById('tableBody');
+  tbody.innerHTML=days.map(d=>{
+    const cls=d.danger?'danger-zone':d.warning?'warning-zone':'';
+    const badge=d.danger?'<span class="badge badge-danger">DANGER</span>':d.warning?'<span class="badge badge-warning">LOW</span>':'<span class="badge badge-ok">OK</span>';
+    return`<tr class="${cls}">
+      <td>${d.dateStr}</td><td>${d.dayName}</td>
+      <td class="positive">${d.inflow?fmt(d.inflow):'-'}</td>
+      <td class="negative">${d.outflow?fmt(d.outflow):'-'}</td>
+      <td class="${d.net>=0?'positive':'negative'}">${fmt(d.net)}</td>
+      <td class="${d.balance<minBal?'negative':''}">${fmt(d.balance)}</td>
+      <td>${badge}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderChart(days,minBal){
+  const canvas=document.getElementById('chart');
+  const ctx=canvas.getContext('2d');
+  const dpr=window.devicePixelRatio||1;
+  const rect=canvas.parentElement.getBoundingClientRect();
+  canvas.width=rect.width*dpr;canvas.height=300*dpr;
+  ctx.scale(dpr,dpr);
+  const W=rect.width,H=300;
+  ctx.clearRect(0,0,W,H);
+  
+  const vals=days.map(d=>d.balance);
+  const max=Math.max(...vals,minBal*2)*1.1;
+  const min=Math.min(...vals,0)*1.1||-(max*0.1);
+  const range=max-min;
+  const pad={t:20,r:60,b:40,l:70};
+  const cW=W-pad.l-pad.r,cH=H-pad.t-pad.b;
+  
+  const x=i=>pad.l+(i/(days.length-1))*cW;
+  const y=v=>pad.t+cH-(((v-min)/range)*cH);
+  
+  // Grid
+  ctx.strokeStyle='#2a2d3a';ctx.lineWidth=0.5;
+  for(let i=0;i<5;i++){
+    const yy=pad.t+(cH/4)*i;
+    ctx.beginPath();ctx.moveTo(pad.l,yy);ctx.lineTo(W-pad.r,yy);ctx.stroke();
+    const val=max-((max-min)/4)*i;
+    ctx.fillStyle='#9ca3af';ctx.font='11px -apple-system,sans-serif';ctx.textAlign='right';
+    ctx.fillText('$'+Math.round(val).toLocaleString(),pad.l-8,yy+4);
+  }
+  
+  // X labels
+  ctx.textAlign='center';
+  for(let i=0;i<days.length;i+=7){
+    ctx.fillStyle='#9ca3af';ctx.font='10px -apple-system,sans-serif';
+    ctx.fillText(days[i].dateStr.slice(5),x(i),H-pad.b+20);
+  }
+  
+  // Danger zone
+  if(min<minBal){
+    ctx.fillStyle='rgba(239,68,68,0.08)';
+    ctx.fillRect(pad.l,y(minBal),cW,y(min)-y(minBal));
+    ctx.strokeStyle='rgba(239,68,68,0.4)';ctx.lineWidth=1;ctx.setLineDash([5,5]);
+    ctx.beginPath();ctx.moveTo(pad.l,y(minBal));ctx.lineTo(W-pad.r,y(minBal));ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle='rgba(239,68,68,0.6)';ctx.font='10px -apple-system,sans-serif';ctx.textAlign='left';
+    ctx.fillText('Min Safe: $'+minBal.toLocaleString(),pad.l+4,y(minBal)-4);
+  }
+  
+  // Zero line
+  if(min<0){
+    ctx.strokeStyle='rgba(255,255,255,0.2)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(pad.l,y(0));ctx.lineTo(W-pad.r,y(0));ctx.stroke();
+  }
+  
+  // Balance line
+  ctx.beginPath();ctx.moveTo(x(0),y(vals[0]));
+  for(let i=1;i<vals.length;i++)ctx.lineTo(x(i),y(vals[i]));
+  ctx.strokeStyle=var_color(vals);ctx.lineWidth=2.5;ctx.stroke();
+  
+  // Fill under
+  ctx.lineTo(x(vals.length-1),y(min));ctx.lineTo(x(0),y(min));ctx.closePath();
+  const grad=ctx.createLinearGradient(0,pad.t,0,H-pad.b);
+  grad.addColorStop(0,'rgba(139,92,246,0.15)');grad.addColorStop(1,'rgba(139,92,246,0)');
+  ctx.fillStyle=grad;ctx.fill();
+  
+  // Danger dots
+  days.forEach((d,i)=>{
+    if(d.danger){
+      ctx.beginPath();ctx.arc(x(i),y(vals[i]),4,0,Math.PI*2);
+      ctx.fillStyle='#ef4444';ctx.fill();
+    }
+  });
+}
+
+function var_color(vals){
+  const last=vals[vals.length-1];
+  if(last<parseMoney(document.getElementById('minBalance').value))return'#ef4444';
+  return'#8b5cf6';
+}
+
+function loadExample(){
+  document.getElementById('startBalance').value='15000';
+  document.getElementById('receivables').value=`5000, 2026-03-05, Acme Corp
+3200, 2026-03-15, Widget Inc
+8000, 2026-03-22, BigCo LLC
+1500, 2026-04-01, Freelance Client
+4000, 2026-04-10, RetailCo
+6500, 2026-04-18, TechStart Inc`;
+  document.getElementById('recurring').value=`3500, Office Rent, 1
+4200, Payroll, 15
+450, Software Subscriptions, 1
+200, Insurance, 1
+180, Utilities, 5
+300, Marketing, 1`;
+  document.getElementById('oneTimeExpenses').value=`2000, 2026-03-10, Equipment Purchase
+800, 2026-03-25, Annual License
+1500, 2026-04-05, Conference Travel`;
+  document.getElementById('lateRate').value='30';
+  document.getElementById('minBalance').value='3000';
+  forecast();
+}
+
+function exportCSV(){
+  const days=forecastData[currentScenario];if(!days||!days.length)return alert('Generate a forecast first!');
+  let csv='Date,Day,Inflow,Outflow,Net,Balance,Status\n';
+  days.forEach(d=>{
+    csv+=`${d.dateStr},${d.dayName},${d.inflow.toFixed(2)},${d.outflow.toFixed(2)},${d.net.toFixed(2)},${d.balance.toFixed(2)},${d.danger?'DANGER':d.warning?'LOW':'OK'}\n`;
+  });
+  const blob=new Blob([csv],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cashflow-forecast.csv';a.click();
+}
+
+function clearAll(){
+  ['startBalance','receivables','recurring','oneTimeExpenses','lateRate','minBalance'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('results').style.display='none';
+  document.getElementById('empty').style.display='block';
+}
+</script>
+</body>
+</html>
